@@ -36,3 +36,7 @@ class RecenterIn(BaseModel):
 
 class SignIn(BaseModel):
     card_ref: Code
+
+
+class WithdrawIn(BaseModel):
+    reason: str = Field(min_length=5, max_length=200)

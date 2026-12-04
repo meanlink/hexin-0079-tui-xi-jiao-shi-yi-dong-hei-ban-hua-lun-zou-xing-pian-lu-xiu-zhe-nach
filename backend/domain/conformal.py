@@ -25,6 +25,8 @@ def fit(rows,scenario):
     n=len(errors)
     radius=float(np.sort(errors)[min(n,ceil((n+1)*0.90))-1])
     center=float(model.predict([features(scenario)])[0])
-    digest=sha256(json.dumps(rows,sort_keys=True).encode()).hexdigest()
-    return {"center":center,"lower":center-radius,"upper":center+radius,"radius":radius,"digest":digest,
-            "fit_count":len(train),"calibration_count":n,"coverage_nominal":0.90}
+    digest = sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
+    references = sorted(row["reference"] for row in rows)
+    return {"center": center, "lower": center-radius, "upper": center+radius, "radius": radius,
+            "digest": digest, "references": references,
+            "fit_count": len(train), "calibration_count": n, "coverage_nominal": 0.90}

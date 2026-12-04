@@ -18,6 +18,17 @@ def track(conn,code):
 
 def history(conn):
     return conn.execute(
-        "SELECT e.*,p.tread,p.spacing_cm,t.grade_milli FROM travel_examples e JOIN caster_pairs p ON p.code=e.caster_pair "
-        "JOIN chalk_tracks t ON t.code=e.track_code ORDER BY e.reference",
+        "SELECT e.*,p.tread,p.spacing_cm,t.grade_milli FROM travel_examples e "
+        "JOIN caster_pairs p ON p.code=e.caster_pair "
+        "JOIN chalk_tracks t ON t.code=e.track_code "
+        "WHERE NOT EXISTS (SELECT 1 FROM sample_withdrawals w WHERE w.reference=e.reference) "
+        "ORDER BY e.reference",
     ).fetchall()
+
+
+def withdrawal(conn, reference):
+    return conn.execute(
+        "SELECT w.reference,w.reason,w.withdrawn_by,w.withdrawn_at,u.username AS withdrawn_by_name "
+        "FROM sample_withdrawals w JOIN users u ON u.id=w.withdrawn_by WHERE w.reference=%s",
+        (reference,),
+    ).fetchone()

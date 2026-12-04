@@ -27,3 +27,24 @@ docker compose exec -T backend python -m scripts.seed_demo
 6. 另一次走行选择更窄的 `TRACK-STRICT`，模型区间本身越限，直接阻断见证流程。
 
 点模型用 Ridge，校准半径取绝对残差排列第 `ceil((n+1)*0.9)` 项，另存样本指纹。按轮对与轨道限制速度范围。读入口 `/frames/{code}`、`/tracks/{code}`、`/travel-orders/{id}`，业务写入口挂在走行单。四组 SQL 定义资产、周期区间、测点、对轨签证。本地可使用 `backend/requirements.txt`、`uvicorn main:app` 和 `python -m core.queue_worker`。许可证见 `LICENSE`。
+
+## 模拟样本撤回
+
+助教发现某条模拟样本读错刻度时，可对该样本提交撤回（operator/admin）：
+
+```sh
+curl -X POST http://127.0.0.1:18508/travel-examples/RUN-CASTER-R42-TRACK-BLUE-07/withdrawal \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"reason":"刻度线读错，撤回该模拟样本"}'
+```
+
+撤回在单个数据库事务内完成，保证先于同时提交的签证生效：
+
+1. 撤回只写 `sample_withdrawals` 留痕，`travel_examples` 原始读数不删改。
+2. 所有引用该样本的预测区间（`prediction_band_samples` 记录指纹）立即标记失效，区间行保留；已签凭证仍可查到当时的区间与样本，并显示样本的事后撤回标记。
+3. 用过该样本的未签走行单立即停签（`sample_hold`），周期加一并排队用剩余样本重算；已签走行单的凭证保持有效，不重算。
+4. 撤回与计算任务并发、区间尚未落库时，同轮对同轨道的排队走行单同样进入重算；区间发布前会再查一次撤回，用过撤回样本的区间即使任务晚到也绝不放行。
+5. 剩余训练（<40）或校准（<20）样本不足时，重算转入 `model_hold` 继续停签，直到补足样本。
+6. 重算合格后走行单回到 `planned`，必须在原轨按 0、25、50 三个刻位重新见证，再由独立管理员签证；失效周期上迟到的见证或签证一律 409。
+
+读入口：`GET /travel-examples`（含撤回状态）、`GET /travel-examples/{reference}`、`GET /travel-examples/withdrawals/{reference}`。走行单详情 `GET /travel-orders/{id}` 的每个区间都带 `samples` 清单，已签凭证另带 `signed_band` 与 `signed_samples` 快照。

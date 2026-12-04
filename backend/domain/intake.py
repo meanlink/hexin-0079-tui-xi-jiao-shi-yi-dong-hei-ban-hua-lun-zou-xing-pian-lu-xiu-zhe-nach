@@ -20,7 +20,7 @@ def create(conn,body: OrderIn,actor):
 
 
 def recenter(conn,row,setting,actor):
-    if row["status"]!="witness_hold" or setting==row["trim_setting"] or row["cycle"]>=10:
+    if row["status"]!="witness_hold" or setting==row["trim_setting"] or row["cycle"]>=20:
         raise DomainError(409,"Apply a distinct recenter setting after an out-of-track trial")
     widest=conn.execute(
         "SELECT deviation_mm FROM track_witnesses WHERE order_id=%s AND cycle=%s "
